@@ -4,9 +4,9 @@ let appData = {
   menus: []
 };
 
-// サインアップ不要の無料クラウドキーバリューストア（kvdb.io）を使用
-// 他のユーザーと競合しないよう、予測困難なバケットIDを設定
-const DB_URL = 'https://kvdb.io/43SqmqEqyYiQnoDuQjZbUU/data';
+// サインアップ・メール確認不要の公開REST APIを使用
+// 今回の千葉工大陸上部用に作成した固有のデータオブジェクトIDを指定
+const DB_URL = 'https://api.restful-api.dev/objects/ff8081819d82fab6019f6432458e6258';
 
 // アプリ起動時の初期サンプルデータ
 const DEFAULT_DATA = {
@@ -176,12 +176,15 @@ function setupEventListeners() {
   });
 }
 
-// クラウド（kvdb.io）に保存
+// クラウドに保存（PUTでデータを丸ごと更新）
 async function saveToCloud() {
   const response = await fetch(DB_URL, {
-    method: 'POST',
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(appData)
+    body: JSON.stringify({
+      name: "CIT_Practice_Menu",
+      data: appData
+    })
   });
   if (!response.ok) throw new Error('保存エラー');
 }
@@ -190,14 +193,18 @@ async function saveToCloud() {
 async function fetchData() {
   try {
     const response = await fetch(DB_URL);
-    if (response.status === 404) {
-      // データベース上にまだデータがない場合は初期サンプルを保存
+    if (!response.ok) {
+      throw new Error('通信エラー');
+    }
+    const result = await response.json();
+    
+    // データ構造のチェックと取得
+    if (!result.data || !result.data.menus) {
+      // クラウドにデータが無い、あるいは壊れている場合はサンプルデータを保存
       appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
       await saveToCloud();
-    } else if (!response.ok) {
-      throw new Error('通信エラー');
     } else {
-      appData = await response.json();
+      appData = result.data;
     }
     
     updateGoalUI();
@@ -206,8 +213,8 @@ async function fetchData() {
     analyzeKeywords();
   } catch (error) {
     console.error('データの取得に失敗しました:', error);
-    // オフライン時の最低限の動作として空データを設定
-    appData = { goal: 'オフラインまたは接続エラー', menus: [] };
+    // エラー時のフォールバックとしてローカルのサンプルデータを読み込み
+    appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
     updateGoalUI();
     renderBoard();
     renderMenuList();
@@ -276,7 +283,7 @@ async function postMenu(e) {
       notesArea.scrollTop = notesArea.scrollHeight;
     }
   } catch (error) {
-    appData.menus.pop(); // 失敗したため末尾を削除して元に戻す
+    appData.menus.pop(); // 失敗したため元に戻す
     alert('練習メニューの投稿に失敗しました。');
   }
 }
