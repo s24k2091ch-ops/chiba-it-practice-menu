@@ -1,0 +1,14 @@
+{
+  "name": "chiba-it-practice-menu",
+  "version": "1.0.0",
+  "description": "千葉工大陸上部 練習メニュー共有・分析アプリ",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "author": "",
+  "license": "ISC"
+}

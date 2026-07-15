@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>千葉工大陸上部 練習メニュー</title>
+  <meta name="description" content="千葉工業大学陸上競技部の練習メニュー提案・共有プラットフォームです。みんなでやりたい練習メニューを出し合い、可視化して共有しましょう。">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=M+PLUS+1:wght@400;700;900&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 背景演出用のグラデーションブラー -->
+  <div class="bg-blur blur-1"></div>
+  <div class="bg-blur blur-2"></div>
+
+  <header class="app-header">
+    <div class="header-container">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <i data-lucide="activity"></i>
+        </div>
+        <div class="logo-text">
+          <span class="sub-title">CIT Track & Field</span>
+          <h1 class="main-title">千葉工大陸上部 練習メニュー</h1>
+        </div>
+      </div>
+      <p class="description">練習メニューでやりたいメニューを種目別に入力してください</p>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- 目標設定セクション -->
+    <section class="goal-section card-glass">
+      <div class="section-header">
+        <div class="section-title-wrap">
+          <i data-lucide="target" class="icon-accent"></i>
+          <h2>達成したい目標</h2>
+        </div>
+        <button id="edit-goal-btn" class="btn-icon" title="目標を編集">
+          <i data-lucide="edit-3"></i>
+        </button>
+      </div>
+      <div class="goal-content-wrap">
+        <p id="goal-display" class="goal-text">目標が設定されていません。右の編集ボタンから設定してください。</p>
+        <div id="goal-edit-form" class="goal-form hidden">
+          <input type="text" id="goal-input" placeholder="例：インカレ出場、自己ベスト更新、全員で切磋琢磨する" maxlength="100">
+          <div class="form-actions">
+            <button id="save-goal-btn" class="btn btn-primary">保存</button>
+            <button id="cancel-goal-btn" class="btn btn-secondary">キャンセル</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="dashboard-grid">
+      <!-- 投稿フォーム ＆ 分析セクション (左側) -->
+      <div class="dashboard-left">
+        <!-- 新規意見投稿カード -->
+        <section class="post-section card-glass">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <i data-lucide="plus-circle" class="icon-accent"></i>
+              <h2>メニューを提案する</h2>
+            </div>
+          </div>
+          <form id="menu-post-form" class="post-form">
+            <div class="form-group">
+              <label for="menu-category">カテゴリー</label>
+              <div class="category-selector">
+                <label class="category-radio">
+                  <input type="radio" name="category" value="short" checked>
+                  <span class="radio-label cat-short">短距離</span>
+                </label>
+                <label class="category-radio">
+                  <input type="radio" name="category" value="long">
+                  <span class="radio-label cat-long">長距離</span>
+                </label>
+                <label class="category-radio">
+                  <input type="radio" name="category" value="field">
+                  <span class="radio-label cat-field">フィールド</span>
+                </label>
+                <label class="category-radio">
+                  <input type="radio" name="category" value="all">
+                  <span class="radio-label cat-all">全体/補強</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="menu-text">やりたいメニューの内容</label>
+              <textarea id="menu-text" rows="3" placeholder="例：坂ダッシュ 100m×5本 (坂の傾斜を利用してピッチを意識)&#10;例：体幹トレーニング 30秒×3セット" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">
+              <span>付箋を貼る</span>
+              <i data-lucide="send"></i>
+            </button>
+          </form>
+        </section>
+
+        <!-- キーワード分析 ＆ 頻出ピックアップ -->
+        <section class="analysis-section card-glass">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <i data-lucide="bar-chart-3" class="icon-accent"></i>
+              <h2>頻出キーワード分析</h2>
+            </div>
+            <div class="tooltip-wrap">
+              <i data-lucide="help-circle" class="icon-muted" id="analysis-help"></i>
+              <span class="tooltip-text">投稿されたメニューからキーワードを自動抽出し、要望の多いメニューを可視化します。</span>
+            </div>
+          </div>
+          <div class="analysis-content">
+            <div class="chart-container">
+              <canvas id="keyword-chart"></canvas>
+            </div>
+            <div class="pickup-container">
+              <h3>注目されている練習メニュー</h3>
+              <div id="pickup-keywords" class="keyword-tags">
+                <span class="no-data">データが集まると、ここに注目単語が表示されます。</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ブレーンストーミングボード (右側) -->
+      <div class="dashboard-right">
+        <section class="board-section card-glass">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <i data-lucide="layout" class="icon-accent"></i>
+              <h2>ブレーンストーミングボード</h2>
+            </div>
+            <div class="board-legend">
+              <span class="legend-item"><span class="dot cat-short"></span>短距離</span>
+              <span class="legend-item"><span class="dot cat-long"></span>長距離</span>
+              <span class="legend-item"><span class="dot cat-field"></span>フィールド</span>
+              <span class="legend-item"><span class="dot cat-all"></span>全体/補強</span>
+            </div>
+          </div>
+          <div class="board-container">
+            <!-- 短距離レーン -->
+            <div class="board-column" id="lane-short">
+              <div class="column-header">
+                <h3>短距離</h3>
+                <span class="badge" id="count-short">0</span>
+              </div>
+              <div class="column-body sticky-notes-area" id="notes-short">
+                <!-- 動的に追加される付箋 -->
+              </div>
+            </div>
+
+            <!-- 長距離レーン -->
+            <div class="board-column" id="lane-long">
+              <div class="column-header">
+                <h3>長距離</h3>
+                <span class="badge" id="count-long">0</span>
+              </div>
+              <div class="column-body sticky-notes-area" id="notes-long">
+                <!-- 動的に追加される付箋 -->
+              </div>
+            </div>
+
+            <!-- フィールドレーン -->
+            <div class="board-column" id="lane-field">
+              <div class="column-header">
+                <h3>フィールド</h3>
+                <span class="badge" id="count-field">0</span>
+              </div>
+              <div class="column-body sticky-notes-area" id="notes-field">
+                <!-- 動的に追加される付箋 -->
+              </div>
+            </div>
+
+            <!-- 全体/補強レーン -->
+            <div class="board-column" id="lane-all">
+              <div class="column-header">
+                <h3>全体/補強</h3>
+                <span class="badge" id="count-all">0</span>
+              </div>
+              <div class="column-body sticky-notes-area" id="notes-all">
+                <!-- 動的に追加される付箋 -->
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 種目別練習メニューリスト（詳細・検索付き） -->
+    <section class="list-section card-glass">
+      <div class="section-header flex-column-md">
+        <div class="section-title-wrap">
+          <i data-lucide="list-filter" class="icon-accent"></i>
+          <h2>提案メニュー 一覧・詳細</h2>
+        </div>
+        <div class="list-controls">
+          <!-- 検索入力 -->
+          <div class="search-wrap">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="search-input" placeholder="メニューを検索...">
+          </div>
+          <!-- タブ -->
+          <div class="tab-container">
+            <button class="tab-btn active" data-tab="all-tabs">すべて</button>
+            <button class="tab-btn" data-tab="short">短距離</button>
+            <button class="tab-btn" data-tab="long">長距離</button>
+            <button class="tab-btn" data-tab="field">フィールド</button>
+            <button class="tab-btn" data-tab="all">全体/補強</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="menu-table">
+          <thead>
+            <tr>
+              <th style="width: 15%">カテゴリー</th>
+              <th style="width: 60%">練習メニュー案</th>
+              <th style="width: 15%">投稿日時</th>
+              <th style="width: 10%" class="text-center">操作</th>
+            </tr>
+          </thead>
+          <tbody id="menu-list-body">
+            <!-- 動的に追加されるテーブル行 -->
+          </tbody>
+        </table>
+        <div id="no-menu-message" class="no-data hidden">
+          該当する練習メニューがありません。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-container">
+      <p>&copy; 2026 千葉工業大学 陸上競技部. All Rights Reserved. Designed for Excellence.</p>
+    </div>
+  </footer>
+
+  <!-- Lucideの初期化 & カスタムJS -->
+  <script src="app.js"></script>
+</body>
+</html>
