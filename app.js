@@ -16,73 +16,85 @@ const DEFAULT_DATA = {
       id: "sample-1",
       category: "short",
       text: "坂ダッシュ 80m × 5本 (加速局面でのピッチと前傾姿勢の維持を意識する)",
-      createdAt: "2026-07-15T04:30:00.000Z"
+      createdAt: "2026-07-15T04:30:00.000Z",
+      likes: 0
     },
     {
       id: "sample-2",
       category: "short",
       text: "スタートダッシュ(SD) 30m × 3本 / 50m × 2本 (一次加速のパワー発揮)",
-      createdAt: "2026-07-15T04:31:00.000Z"
+      createdAt: "2026-07-15T04:31:00.000Z",
+      likes: 0
     },
     {
       id: "sample-3",
       category: "short",
       text: "テンポ走 150m × 3本 (8割程度の力でリラックスしたランニングフォームを意識)",
-      createdAt: "2026-07-15T04:32:00.000Z"
+      createdAt: "2026-07-15T04:32:00.000Z",
+      likes: 0
     },
     {
       id: "sample-4",
       category: "long",
       text: "1000m × 5本 インターバル走 (つなぎはジョグ200m 60秒、設定3分05秒)",
-      createdAt: "2026-07-15T04:33:00.000Z"
+      createdAt: "2026-07-15T04:33:00.000Z",
+      likes: 0
     },
     {
       id: "sample-5",
       category: "long",
       text: "12km ペース走 (各自の目標に応じた設定ペースの維持 3分45秒/km目安)",
-      createdAt: "2026-07-15T04:34:00.000Z"
+      createdAt: "2026-07-15T04:34:00.000Z",
+      likes: 0
     },
     {
       id: "sample-6",
       category: "long",
       text: "ビルドアップ走 8km (2kmごとにビルドアップ、ラスト1km is フリー)",
-      createdAt: "2026-07-15T04:35:00.000Z"
+      createdAt: "2026-07-15T04:35:00.000Z",
+      likes: 0
     },
     {
       id: "sample-7",
       category: "field",
       text: "バウンディング 50m × 5本 (空中姿勢のキープと接地時間の短縮)",
-      createdAt: "2026-07-15T04:36:00.000Z"
+      createdAt: "2026-07-15T04:36:00.000Z",
+      likes: 0
     },
     {
       id: "sample-8",
       category: "field",
       text: "ボックスジャンプ 5回 × 3セット (股関節の爆発的な伸展とプライオメトリクス意識)",
-      createdAt: "2026-07-15T04:37:00.000Z"
+      createdAt: "2026-07-15T04:37:00.000Z",
+      likes: 0
     },
     {
       id: "sample-9",
       category: "field",
       text: "専門技術練習 (幅跳び: アプローチ確認、投てき: 立ち投げ・ターン確認)",
-      createdAt: "2026-07-15T04:38:00.000Z"
+      createdAt: "2026-07-15T04:38:00.000Z",
+      likes: 0
     },
     {
       id: "sample-10",
       category: "all",
       text: "ウエイトトレーニング (スクワット、クリーンを中心に最大筋力向上 5回×4セット)",
-      createdAt: "2026-07-15T04:39:00.000Z"
+      createdAt: "2026-07-15T04:39:00.000Z",
+      likes: 0
     },
     {
       id: "sample-11",
       category: "all",
       text: "体幹トレーニング (プランク、サイドプランク、ダイアゴナル各1分 × 3セット)",
-      createdAt: "2026-07-15T04:40:00.000Z"
+      createdAt: "2026-07-15T04:40:00.000Z",
+      likes: 0
     },
     {
       id: "sample-12",
       category: "all",
       text: "メディシンボール投げ (フロント・バック・サイド各10回ずつ体幹連動)",
-      createdAt: "2026-07-15T04:41:00.000Z"
+      createdAt: "2026-07-15T04:41:00.000Z",
+      likes: 0
     }
   ]
 };
@@ -265,7 +277,8 @@ async function postMenu(e) {
     id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
     category,
     text,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    likes: 0
   };
 
   try {
@@ -285,6 +298,35 @@ async function postMenu(e) {
   } catch (error) {
     appData.menus.pop(); // 失敗したため元に戻す
     alert('練習メニューの投稿に失敗しました。');
+  }
+}
+
+// いいね！
+async function likeMenu(id) {
+  const menu = appData.menus.find(m => m.id === id);
+  if (!menu) return;
+
+  const oldLikes = menu.likes || 0;
+  try {
+    menu.likes = oldLikes + 1;
+    await saveToCloud();
+
+    // UIをその場で更新（全体再レンダリング不要）
+    // 付箋のいいね！ボタンを更新
+    document.querySelectorAll(`.btn-like-note[data-id="${id}"]`).forEach(btn => {
+      btn.classList.add('liked');
+      btn.querySelector('.like-count').textContent = menu.likes;
+      setTimeout(() => btn.classList.remove('liked'), 400);
+    });
+    // テーブルのいいね！ボタンを更新
+    document.querySelectorAll(`.btn-like-table[data-id="${id}"]`).forEach(btn => {
+      btn.classList.add('liked');
+      btn.querySelector('.like-count').textContent = menu.likes;
+      setTimeout(() => btn.classList.remove('liked'), 400);
+    });
+  } catch (error) {
+    menu.likes = oldLikes; // 失敗時は元に戻す
+    alert('いいね！の保存に失敗しました。');
   }
 }
 
@@ -350,15 +392,25 @@ function renderBoard() {
         minute: '2-digit'
       });
 
+      const likes = menu.likes || 0;
       note.innerHTML = `
         <div class="sticky-note-content">${escapeHTML(menu.text)}</div>
         <div class="sticky-note-footer">
           <span>${dateStr}</span>
-          <button class="btn-delete-note" data-id="${menu.id}">
-            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-          </button>
+          <div class="sticky-note-actions">
+            <button class="btn-like-note" data-id="${menu.id}">
+              ♥ <span class="like-count">${likes}</span>
+            </button>
+            <button class="btn-delete-note" data-id="${menu.id}">
+              <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+            </button>
+          </div>
         </div>
       `;
+      note.querySelector('.btn-like-note').addEventListener('click', (e) => {
+        e.stopPropagation();
+        likeMenu(menu.id);
+      });
 
       note.querySelector('.btn-delete-note').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -413,6 +465,7 @@ function renderMenuList() {
       minute: '2-digit'
     });
 
+    const likes = menu.likes || 0;
     tr.innerHTML = `
       <td>
         <span class="tag-badge cat-${menu.category}">${categoryNames[menu.category]}</span>
@@ -420,13 +473,21 @@ function renderMenuList() {
       <td style="white-space: pre-wrap; word-break: break-all;">${escapeHTML(menu.text)}</td>
       <td style="font-size: 0.85rem; color: var(--text-secondary);">${dateStr}</td>
       <td class="text-center">
-        <button class="btn-icon" data-id="${menu.id}" title="削除">
-          <i data-lucide="trash-2" style="width: 16px; height: 16px; color: var(--accent-pink);"></i>
-        </button>
+        <div style="display:flex; align-items:center; gap:6px; justify-content:center;">
+          <button class="btn-like-table" data-id="${menu.id}" title="いいね！">
+            ♥ <span class="like-count">${likes}</span>
+          </button>
+          <button class="btn-icon" data-id="${menu.id}" title="削除">
+            <i data-lucide="trash-2" style="width: 16px; height: 16px; color: var(--accent-pink);"></i>
+          </button>
+        </div>
       </td>
     `;
 
-    tr.querySelector('button').addEventListener('click', () => {
+    tr.querySelector('.btn-like-table').addEventListener('click', () => {
+      likeMenu(menu.id);
+    });
+    tr.querySelector('.btn-icon').addEventListener('click', () => {
       deleteMenu(menu.id);
     });
 
