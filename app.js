@@ -6,7 +6,7 @@ let appData = {
 
 // サインアップ不要の無料クラウドキーバリューストア（kvdb.io）を使用
 // 他のユーザーと競合しないよう、予測困難なバケットIDを設定
-const DB_URL = 'https://kvdb.io/cit-practice-menu-bucket-98d2a3f/data';
+const DB_URL = 'https://kvdb.io/43SqmqEqyYiQnoDuQjZbUU/data';
 
 // アプリ起動時の初期サンプルデータ
 const DEFAULT_DATA = {
