@@ -3,3 +3,5 @@ node_modules/
 data.json
 test_api.js
 .DS_Store
+
+.vercel

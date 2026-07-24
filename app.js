@@ -4,9 +4,15 @@ let appData = {
   menus: []
 };
 
-// サインアップ・メール確認不要の公開REST APIを使用
-// 今回の千葉工大陸上部用に作成した固有のデータオブジェクトIDを指定
-const DB_URL = 'https://api.restful-api.dev/objects/ff8081819d82fab6019f6432458e6258';
+// データ保存先：Vercelサーバーレス関数 (/api/data) 経由でGitHub Gistに安全に保存
+const DB_URL = '/api/data';
+
+// このブラウザでいいね！したメニューIDをlocalStorageで管理（トグル用）
+let likedMenuIds = new Set(JSON.parse(localStorage.getItem('cit_liked_ids') || '[]'));
+
+function saveLikedIds() {
+  localStorage.setItem('cit_liked_ids', JSON.stringify([...likedMenuIds]));
+}
 
 // アプリ起動時の初期サンプルデータ
 const DEFAULT_DATA = {
@@ -188,15 +194,12 @@ function setupEventListeners() {
   });
 }
 
-// クラウドに保存（PUTでデータを丸ごと更新）
+// クラウド（Vercelサーバーレス関数経由でGitHub Gist）に保存
 async function saveToCloud() {
   const response = await fetch(DB_URL, {
-    method: 'PUT',
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: "CIT_Practice_Menu",
-      data: appData
-    })
+    body: JSON.stringify(appData)
   });
   if (!response.ok) throw new Error('保存エラー');
 }
@@ -208,15 +211,15 @@ async function fetchData() {
     if (!response.ok) {
       throw new Error('通信エラー');
     }
-    const result = await response.json();
+    const data = await response.json();
     
     // データ構造のチェックと取得
-    if (!result.data || !result.data.menus) {
-      // クラウドにデータが無い、あるいは壊れている場合はサンプルデータを保存
+    if (!data || !data.menus) {
+      // データが無い、あるいは壊れている場合はサンプルデータを保存
       appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
       await saveToCloud();
     } else {
-      appData = result.data;
+      appData = data;
     }
     
     updateGoalUI();
@@ -301,31 +304,46 @@ async function postMenu(e) {
   }
 }
 
-// いいね！
+// いいね！（トグル式：1回で+1、もう1回で-1）
 async function likeMenu(id) {
   const menu = appData.menus.find(m => m.id === id);
   if (!menu) return;
 
+  const alreadyLiked = likedMenuIds.has(id);
   const oldLikes = menu.likes || 0;
+
   try {
-    menu.likes = oldLikes + 1;
+    if (alreadyLiked) {
+      // いいね取り消し
+      menu.likes = Math.max(0, oldLikes - 1);
+      likedMenuIds.delete(id);
+    } else {
+      // いいね追加
+      menu.likes = oldLikes + 1;
+      likedMenuIds.add(id);
+    }
+    saveLikedIds();
     await saveToCloud();
 
-    // UIをその場で更新（全体再レンダリング不要）
-    // 付箋のいいね！ボタンを更新
+    const isLiked = likedMenuIds.has(id);
+
+    // 付箋のいいね！ボタンをその場で更新
     document.querySelectorAll(`.btn-like-note[data-id="${id}"]`).forEach(btn => {
-      btn.classList.add('liked');
+      if (isLiked) btn.classList.add('liked'); else btn.classList.remove('liked');
       btn.querySelector('.like-count').textContent = menu.likes;
-      setTimeout(() => btn.classList.remove('liked'), 400);
+      if (isLiked) setTimeout(() => btn.classList.remove('liked'), 400);
     });
-    // テーブルのいいね！ボタンを更新
+    // テーブルのいいね！ボタンをその場で更新
     document.querySelectorAll(`.btn-like-table[data-id="${id}"]`).forEach(btn => {
-      btn.classList.add('liked');
+      if (isLiked) btn.classList.add('liked'); else btn.classList.remove('liked');
       btn.querySelector('.like-count').textContent = menu.likes;
-      setTimeout(() => btn.classList.remove('liked'), 400);
+      if (isLiked) setTimeout(() => btn.classList.remove('liked'), 400);
     });
   } catch (error) {
-    menu.likes = oldLikes; // 失敗時は元に戻す
+    // 失敗時は元に戻す
+    menu.likes = oldLikes;
+    if (alreadyLiked) likedMenuIds.add(id); else likedMenuIds.delete(id);
+    saveLikedIds();
     alert('いいね！の保存に失敗しました。');
   }
 }
@@ -393,13 +411,14 @@ function renderBoard() {
       });
 
       const likes = menu.likes || 0;
+      const isLiked = likedMenuIds.has(menu.id);
       note.innerHTML = `
         <div class="sticky-note-content">${escapeHTML(menu.text)}</div>
         <div class="sticky-note-footer">
           <span>${dateStr}</span>
           <div class="sticky-note-actions">
-            <button class="btn-like-note" data-id="${menu.id}">
-              ♥ <span class="like-count">${likes}</span>
+            <button class="btn-like-note${isLiked ? ' liked' : ''}" data-id="${menu.id}" title="${isLiked ? 'いいね取り消し' : 'いいね！'}">
+              ${isLiked ? '♥' : '♡'} <span class="like-count">${likes}</span>
             </button>
             <button class="btn-delete-note" data-id="${menu.id}">
               <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
@@ -466,6 +485,7 @@ function renderMenuList() {
     });
 
     const likes = menu.likes || 0;
+    const isLiked = likedMenuIds.has(menu.id);
     tr.innerHTML = `
       <td>
         <span class="tag-badge cat-${menu.category}">${categoryNames[menu.category]}</span>
@@ -474,8 +494,8 @@ function renderMenuList() {
       <td style="font-size: 0.85rem; color: var(--text-secondary);">${dateStr}</td>
       <td class="text-center">
         <div style="display:flex; align-items:center; gap:6px; justify-content:center;">
-          <button class="btn-like-table" data-id="${menu.id}" title="いいね！">
-            ♥ <span class="like-count">${likes}</span>
+          <button class="btn-like-table${isLiked ? ' liked' : ''}" data-id="${menu.id}" title="${isLiked ? 'いいね取り消し' : 'いいね！'}">
+            ${isLiked ? '♥' : '♡'} <span class="like-count">${likes}</span>
           </button>
           <button class="btn-icon" data-id="${menu.id}" title="削除">
             <i data-lucide="trash-2" style="width: 16px; height: 16px; color: var(--accent-pink);"></i>
